@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0F5F8C">
+<meta name="color-scheme" content="light dark">
+<title>한중일 동시통역</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500&family=Noto+Sans+JP:wght@400;500;700&family=Noto+Sans+KR:wght@400;500;700&family=Noto+Sans+SC:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+  /* Layout: one centered column shaped like an interpreter's console. Control panel on top, newest translation cards directly under it. */
+  :root {
+    --bg: #EEF2F5; --surface: #FFFFFF; --surface-2: #E3E9EE; --ink: #12202C; --muted: #586979; --line: #CAD4DC;
+    --accent: #0F5F8C; --on-accent: #FFFFFF; --live: #D3302A; --on-live: #FFFFFF;
+    --font-ui: 'Noto Sans KR', system-ui, -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+    --font-zh: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', var(--font-ui);
+    --font-zh-tc: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', var(--font-ui);
+    --font-ja: 'Noto Sans JP', 'Hiragino Sans', 'Yu Gothic', 'Meiryo', var(--font-ui);
+    --font-mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0E161D; --surface: #16212B; --surface-2: #1E2C38; --ink: #E6EDF2; --muted: #8FA1B1; --line: #2A3A47;
+      --accent: #5BB4E5; --on-accent: #06202F; --live: #FF6B63; --on-live: #2A0705; color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-ui); font-size: 15px; line-height: 1.55;
+    padding-top: max(20px, env(safe-area-inset-top, 0px));
+    padding-bottom: max(40px, env(safe-area-inset-bottom, 0px));
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .wrap { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+  .mono { font-family: var(--font-mono); font-weight: 500; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  header h1 { margin: 0; font-size: 26px; line-height: 1.25; font-weight: 700; letter-spacing: -0.01em; text-wrap: balance; }
+  header p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+  .mic-row { display: flex; gap: 14px; align-items: center; }
+  .mic {
+    flex: none; width: 72px; height: 72px; border-radius: 50%; border: 0; background: var(--accent); color: var(--on-accent);
+    display: grid; place-items: center; position: relative; transition: background 0.15s ease, transform 0.1s ease;
+    -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  }
+  .mic:active:not(:disabled) { transform: scale(0.96); }
+  .mic:disabled { background: var(--surface-2); color: var(--muted); cursor: not-allowed; }
+  .mic .ico-stop { display: none; }
+  .mic.is-live { background: var(--live); color: var(--on-live); }
+  .mic.is-live .ico-mic { display: none; }
+  .mic.is-live .ico-stop { display: block; }
+  .mic.is-live::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid var(--live); opacity: 0.5; animation: ring 1.6s ease-out infinite; }
+  @keyframes ring { from { transform: scale(0.9); opacity: 0.6; } to { transform: scale(1.18); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .mic.is-live::after { animation: none; } }
+  .mic-text { min-width: 0; flex: 1; }
+  .status { font-weight: 700; font-size: 16px; }
+  .status .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); margin-right: 8px; vertical-align: 1px; }
+  .status.is-live .dot { background: var(--live); }
+  .live { margin-top: 6px; min-height: 3.1em; padding: 8px 10px; background: var(--surface-2); border-radius: 8px; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+  .live.has-text { color: var(--ink); }
+  .notice { margin: 0; padding: 10px 12px; background: var(--surface-2); border-radius: 8px; font-size: 13.5px; overflow-wrap: anywhere; }
+
+  .settings { display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; align-items: center; margin: 0; }
+  .settings dt { font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .settings dd { margin: 0; min-width: 0; }
+  .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg button { padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px; background: transparent; font-size: 14px; }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+
+  .typed { display: flex; gap: 8px; }
+  .typed input { flex: 1; min-width: 0; padding: 11px 12px; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+  .typed input::placeholder { color: var(--muted); }
+  .btn { padding: 10px 16px; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 700; }
+  .btn-quiet { padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: transparent; font-size: 13px; color: var(--muted); }
+
+  .feed-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .feed-head h2 { margin: 0; font-size: 14px; color: var(--muted); font-weight: 500; }
+  .feed-actions { display: flex; gap: 8px; }
+  .feed { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
+
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px 4px; }
+  .card.sample { border-style: dashed; }
+  .card-head { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
+  .card-head .grow { flex: 1; }
+  .tag { padding: 1px 7px; border: 1px solid var(--line); border-radius: 999px; font-family: var(--font-ui); font-size: 11.5px; }
+  .orig { margin: 6px 0 10px; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+  .row { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: start; padding: 10px 0; border-top: 1px solid var(--line); }
+  .chip { width: 28px; height: 28px; border-radius: 6px; border: 1px solid var(--line); display: grid; place-items: center; font-size: 14px; font-weight: 700; color: var(--muted); margin-top: 1px; }
+  .row.is-src .chip { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .row-body { min-width: 0; }
+  .row-text { font-size: 18px; line-height: 1.5; overflow-wrap: anywhere; }
+  .row-text.pending { color: var(--muted); }
+  .row-note { margin-top: 2px; font-size: 12px; color: var(--muted); }
+  [lang="zh-Hans"] { font-family: var(--font-zh); }
+  [lang="zh-Hant"] { font-family: var(--font-zh-tc); }
+  [lang="ja"] { font-family: var(--font-ja); }
+  .mini { padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; background: transparent; font-size: 12px; color: var(--muted); }
+  .mini.retry { color: var(--accent); border-color: var(--accent); }
+
+  .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 999px; font-size: 13.5px; z-index: 20; max-width: calc(100vw - 32px); }
+  .foot { color: var(--muted); font-size: 12.5px; margin: 0; }
+  @media (max-width: 420px) { header h1 { font-size: 23px; } .mic { width: 64px; height: 64px; } .row-text { font-size: 17px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>한중일 동시통역</h1>
+    <p>말하면 한국어 · 中文 · 日本語가 한 번에 나와요.</p>
+  </header>
+
+  <section class="panel" aria-label="입력">
+    <div class="mic-row">
+      <button id="mic" class="mic" type="button" aria-label="마이크 켜기">
+        <svg class="ico-mic" viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        <svg class="ico-stop" viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+      </button>
+      <div class="mic-text">
+        <div id="status" class="status" role="status"><span class="dot"></span><span id="status-text">마이크를 누르고 말해 보세요</span></div>
+        <div id="live" class="live" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <p id="notice" class="notice" role="status" hidden></p>
+
+    <dl class="settings">
+      <dt>말하는 언어</dt>
+      <dd><div class="seg" role="group" aria-label="말하는 언어" data-group="speak">
+        <button type="button" data-value="ko">한국어</button>
+        <button type="button" data-value="zh">中文</button>
+        <button type="button" data-value="ja">日本語</button>
+      </div></dd>
+      <dt>중국어 표기</dt>
+      <dd><div class="seg" role="group" aria-label="중국어 표기" data-group="zhv">
+        <button type="button" data-value="hans">간체 简体</button>
+        <button type="button" data-value="hant">번체 繁體</button>
+      </div></dd>
+    </dl>
+
+    <form id="typed-form" class="typed" autocomplete="off">
+      <input id="typed" type="text" placeholder="글로 입력해서 통역하기" aria-label="통역할 문장 입력" maxlength="1000">
+      <button class="btn" type="submit">통역</button>
+    </form>
+  </section>
+
+  <section aria-label="통역 기록">
+    <div class="feed-head">
+      <h2>통역 기록 · 최신순</h2>
+      <div class="feed-actions">
+        <button id="save" class="btn-quiet" type="button">기록 저장</button>
+        <button id="clear" class="btn-quiet" type="button">기록 지우기</button>
+      </div>
+    </div>
+    <div id="feed" class="feed"></div>
+  </section>
+
+  <p class="foot">말하는 언어를 먼저 골라 주세요. 음성 인식은 그 언어로 들어요. 칸이 채워진 언어는 말한 원문이에요.</p>
+</div>
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var KEY = 'hanjunil-standalone-v1';
+  var LANGS = [
+    { k: 'ko', glyph: '한', label: '한국어' },
+    { k: 'zh', glyph: '中', label: '中文' },
+    { k: 'ja', glyph: '日', label: '日本語' }
+  ];
+  var settings = { speak: 'ko', zhv: 'hans' };
+  var turns = [];
+  var cards = new Map();
+
+  var $ = function (id) { return document.getElementById(id); };
+  var micBtn = $('mic'), statusEl = $('status'), statusText = $('status-text'), liveEl = $('live');
+  var noticeEl = $('notice'), feed = $('feed'), typedForm = $('typed-form'), typedInput = $('typed');
+  var saveBtn = $('save'), clearBtn = $('clear'), toastEl = $('toast');
+
+  /* ---------- storage ---------- */
+  function load() {
+    try {
+      var data = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (!data) return;
+      if (data.settings) {
+        if (['ko', 'zh', 'ja'].indexOf(data.settings.speak) >= 0) settings.speak = data.settings.speak;
+        if (['hans', 'hant'].indexOf(data.settings.zhv) >= 0) settings.zhv = data.settings.zhv;
+      }
+      if (Array.isArray(data.turns)) {
+        turns = data.turns.filter(function (t) { return t && typeof t.text === 'string' && t.out; }).map(function (t) {
+          var st = {}, via = t.via || {};
+          LANGS.forEach(function (L) { st[L.k] = L.k === t.src ? 'src' : (t.out[L.k] ? 'done' : 'error'); });
+          return { id: t.id, t: t.t, text: t.text, src: t.src, zhv: t.zhv === 'hant' ? 'hant' : 'hans', out: t.out, st: st, via: via };
+        });
+      }
+    } catch (e) { /* ignore */ }
+  }
+  function persist() {
+    try {
+      var keep = turns.slice(-50).map(function (t) { return { id: t.id, t: t.t, text: t.text, src: t.src, zhv: t.zhv, out: t.out, via: t.via }; });
+      localStorage.setItem(KEY, JSON.stringify({ settings: settings, turns: keep }));
+    } catch (e) { /* ignore */ }
+  }
+
+  /* ---------- helpers ---------- */
+  var toastTimer = null;
+  function toast(msg) {
+    toastEl.textContent = msg; toastEl.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.hidden = true; }, 2200);
+  }
+  function notice(msg) {
+    if (!msg) { noticeEl.hidden = true; noticeEl.textContent = ''; return; }
+    noticeEl.textContent = msg; noticeEl.hidden = false;
+  }
+  function fmtTime(ts) {
+    try { return new Date(ts).toLocaleTimeString('ko-KR', { hour12: false }); } catch (e) { return ''; }
+  }
+  function zhCode(v) { return v === 'hant' ? 'zh-TW' : 'zh-CN'; }
+  function tCode(k, zhv) { return k === 'zh' ? zhCode(zhv) : k; }
+  function recCode() { return settings.speak === 'ko' ? 'ko-KR' : settings.speak === 'ja' ? 'ja-JP' : zhCode(settings.zhv); }
+  function copyText(text) {
+    var ok = function () { toast('복사했어요'); };
+    var fail = function () { toast('복사하지 못했어요. 글자를 길게 눌러 복사해 주세요.'); };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, fail); else fail();
+    } catch (e) { fail(); }
+  }
+
+  /* ---------- settings ---------- */
+  function paintSettings() {
+    document.querySelectorAll('.seg').forEach(function (seg) {
+      var g = seg.getAttribute('data-group');
+      seg.querySelectorAll('button').forEach(function (b) {
+        b.setAttribute('aria-pressed', String(settings[g] === b.getAttribute('data-value')));
+      });
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('.seg button');
+    if (!b) return;
+    var g = b.parentElement.getAttribute('data-group');
+    settings[g] = b.getAttribute('data-value');
+    paintSettings(); persist();
+    if (listening && rec) { try { rec.abort(); } catch (x) { /* restarts in onend with the new language */ } }
+  });
+
+  /* ---------- translation (free services, no key) ---------- */
+  function fetchJSON(url, ms) {
+    var ctl = new AbortController();
+    var timer = setTimeout(function () { ctl.abort(); }, ms);
+    return fetch(url, { signal: ctl.signal }).then(function (r) {
+      clearTimeout(timer);
+      if (!r.ok) throw new Error('http ' + r.status);
+      return r.json();
+    }, function (e) { clearTimeout(timer); throw e; });
+  }
+  function viaGoogle(text, sl, tl) {
+    var url = 'https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&sl=' + sl + '&tl=' + tl + '&q=' + encodeURIComponent(text);
+    return fetchJSON(url, 7000).then(function (d) {
+      var t = (d && d[0] ? d[0] : []).map(function (x) { return (x && x[0]) || ''; }).join('');
+      if (!t) throw new Error('empty');
+      return t;
+    });
+  }
+  function viaMyMemory(text, sl, tl) {
+    var url = 'https://api.mymemory.translated.net/get?q=' + encodeURIComponent(text.slice(0, 450)) + '&langpair=' + sl + '|' + tl;
+    return fetchJSON(url, 8000).then(function (d) {
+      var t = d && d.responseData && d.responseData.translatedText;
+      if (!t || (d.responseStatus && Number(d.responseStatus) !== 200)) throw new Error('empty');
+      return t;
+    });
+  }
+  function translateRow(turn, k) {
+    turn.st[k] = 'pending'; turn.via[k] = ''; updateCard(turn);
+    var sl = tCode(turn.src, turn.zhv), tl = tCode(k, turn.zhv);
+    return viaGoogle(turn.text, sl, tl).then(function (t) {
+      turn.out[k] = t; turn.st[k] = 'done'; turn.via[k] = 'g';
+    }, function () {
+      return viaMyMemory(turn.text, sl, tl).then(function (t) {
+        turn.out[k] = t; turn.st[k] = 'done'; turn.via[k] = 'm';
+      });
+    }).catch(function () {
+      turn.st[k] = 'error';
+    }).then(function () { updateCard(turn); persist(); });
+  }
+
+  /* ---------- cards ---------- */
+  function makeCard(turn) {
+    var el = document.createElement('article');
+    el.className = 'card';
+    el.innerHTML = '<div class="card-head"><time class="mono"></time><span class="tag"></span><span class="grow"></span></div><p class="orig"></p><div class="rows"></div>';
+    var refs = { time: el.querySelector('time'), tag: el.querySelector('.tag'), orig: el.querySelector('.orig'), rows: {} };
+    var rows = el.querySelector('.rows');
+    LANGS.forEach(function (L) {
+      var row = document.createElement('div'); row.className = 'row';
+      var chip = document.createElement('span'); chip.className = 'chip'; chip.textContent = L.glyph; chip.setAttribute('aria-hidden', 'true');
+      var body = document.createElement('div'); body.className = 'row-body';
+      var txt = document.createElement('div'); txt.className = 'row-text';
+      var note = document.createElement('div'); note.className = 'row-note'; note.hidden = true;
+      body.append(txt, note);
+      var side = document.createElement('div');
+      var cp = document.createElement('button'); cp.type = 'button'; cp.className = 'mini copy'; cp.textContent = '복사'; cp.setAttribute('data-k', L.k);
+      var rt = document.createElement('button'); rt.type = 'button'; rt.className = 'mini retry'; rt.textContent = '다시 시도'; rt.setAttribute('data-k', L.k); rt.hidden = true;
+      side.append(cp, rt);
+      row.append(chip, body, side); rows.append(row);
+      refs.rows[L.k] = { row: row, txt: txt, note: note, copy: cp, retry: rt };
+    });
+    el.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('button[data-k]');
+      if (!b) return;
+      var k = b.getAttribute('data-k');
+      if (b.classList.contains('copy')) { var v = turn.out[k]; if (v) copyText(v); }
+      else if (b.classList.contains('retry')) translateRow(turn, k);
+    });
+    el._refs = refs;
+    return el;
+  }
+
+  function updateCard(turn) {
+    var el = cards.get(turn.id);
+    if (!el) return;
+    var r = el._refs;
+    r.time.textContent = fmtTime(turn.t);
+    var srcL = LANGS.filter(function (L) { return L.k === turn.src; })[0];
+    r.tag.textContent = '원문 · ' + (srcL ? srcL.label : '');
+    r.orig.textContent = turn.text;
+    LANGS.forEach(function (L) {
+      var x = r.rows[L.k], st = turn.st[L.k], val = turn.out[L.k];
+      var text = st === 'pending' ? '…' : st === 'error' ? '번역하지 못했어요' : (val || '');
+      x.txt.textContent = text;
+      x.txt.classList.toggle('pending', st === 'pending' || st === 'error');
+      x.txt.setAttribute('lang', L.k === 'zh' ? (turn.zhv === 'hant' ? 'zh-Hant' : 'zh-Hans') : L.k);
+      x.row.classList.toggle('is-src', st === 'src');
+      x.copy.hidden = !(st === 'done' || st === 'src');
+      x.retry.hidden = st !== 'error';
+      var fallback = turn.via[L.k] === 'm';
+      x.note.hidden = !fallback;
+      x.note.textContent = fallback ? '대체 번역 서비스로 번역했어요. 품질이 낮을 수 있어요.' : '';
+    });
+  }
+
+  function showCard(turn, top) {
+    var el = makeCard(turn);
+    cards.set(turn.id, el);
+    if (top) feed.prepend(el); else feed.append(el);
+    updateCard(turn);
+  }
+
+  function sampleCard() {
+    var el = document.createElement('article');
+    el.className = 'card sample'; el.id = 'sample-card';
+    el.innerHTML = '<div class="card-head"><span class="tag">예시</span><span class="grow"></span></div><p class="orig"></p><div class="rows"></div>';
+    el.querySelector('.orig').textContent = '회의는 세 시에 시작해요.';
+    [['한', '회의는 세 시에 시작해요.', 'ko', true], ['中', '会议三点开始。', 'zh-Hans', false], ['日', '会議は3時に始まります。', 'ja', false]].forEach(function (d) {
+      var row = document.createElement('div'); row.className = 'row' + (d[3] ? ' is-src' : '');
+      var chip = document.createElement('span'); chip.className = 'chip'; chip.textContent = d[0];
+      var txt = document.createElement('div'); txt.className = 'row-text'; txt.setAttribute('lang', d[2]); txt.textContent = d[1];
+      row.append(chip, txt, document.createElement('span'));
+      el.querySelector('.rows').append(row);
+    });
+    return el;
+  }
+  function removeSample() { var s = $('sample-card'); if (s) s.remove(); }
+  function ensureSample() { if (!turns.length && !$('sample-card')) feed.append(sampleCard()); }
+
+  function addTurn(text) {
+    text = String(text || '').trim();
+    if (!text) return;
+    if (text.length > 1000) text = text.slice(0, 1000);
+    removeSample();
+    var turn = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 6), t: Date.now(), text: text, src: settings.speak, zhv: settings.zhv,
+      out: { ko: '', zh: '', ja: '' }, st: {}, via: {} };
+    turn.out[turn.src] = text;
+    LANGS.forEach(function (L) { turn.st[L.k] = L.k === turn.src ? 'src' : 'pending'; });
+    turns.push(turn);
+    showCard(turn, true);
+    LANGS.forEach(function (L) { if (L.k !== turn.src) translateRow(turn, L.k); });
+  }
+
+  typedForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var v = typedInput.value;
+    if (!v.trim()) return;
+    typedInput.value = '';
+    addTurn(v);
+  });
+
+  /* ---------- speech recognition (browser built-in) ---------- */
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var rec = null, listening = false, partial = '', lastFinal = { text: '', t: 0 }, wakeLock = null, starting = false;
+
+  function paintMic() {
+    micBtn.classList.toggle('is-live', listening);
+    micBtn.setAttribute('aria-label', listening ? '마이크 끄기' : '마이크 켜기');
+    statusEl.classList.toggle('is-live', listening);
+    statusText.textContent = listening ? '듣는 중 · 말이 끝나면 바로 통역돼요' : '마이크를 누르고 말해 보세요';
+    var hint = listening ? '말씀하세요…' : '말하는 언어를 고른 뒤 마이크를 눌러 주세요.';
+    liveEl.textContent = partial || hint;
+    liveEl.classList.toggle('has-text', !!partial);
+  }
+
+  function lockScreen() {
+    try {
+      if (navigator.wakeLock && navigator.wakeLock.request) {
+        navigator.wakeLock.request('screen').then(function (l) { wakeLock = l; }, function () {});
+      }
+    } catch (e) { /* optional */ }
+  }
+  function unlockScreen() { try { if (wakeLock) wakeLock.release(); } catch (e) { /* ignore */ } wakeLock = null; }
+
+  function errMsg(code) {
+    switch (code) {
+      case 'not-allowed': return '마이크 사용이 막혀 있어요. 주소창 왼쪽 아이콘을 눌러 권한에서 마이크를 허용해 주세요.';
+      case 'service-not-allowed': return '이 브라우저에서는 음성 인식을 쓸 수 없어요. Chrome으로 열어 주세요.';
+      case 'audio-capture': return '마이크를 찾을 수 없어요. 다른 앱이 마이크를 쓰고 있는지 확인해 주세요.';
+      case 'network': return '음성 인식에는 인터넷 연결이 필요해요.';
+      case 'language-not-supported': return '이 언어는 음성 인식을 쓸 수 없어요.';
+      default: return '';
+    }
+  }
+
+  function startRec() {
+    if (!SR || !listening || starting) return;
+    starting = true;
+    var r = new SR();
+    r.lang = recCode();
+    r.interimResults = true;
+    r.continuous = false;
+    r.maxAlternatives = 1;
+    r.onresult = function (e) {
+      var interim = '', fin = '';
+      for (var i = e.resultIndex; i < e.results.length; i++) {
+        var res = e.results[i];
+        if (res.isFinal) fin += res[0].transcript; else interim += res[0].transcript;
+      }
+      if (fin.trim()) {
+        partial = '';
+        var now = Date.now(), t = fin.trim();
+        if (!(t === lastFinal.text && now - lastFinal.t < 1500)) { lastFinal = { text: t, t: now }; addTurn(t); }
+      } else {
+        partial = interim;
+      }
+      paintMic();
+    };
+    r.onerror = function (e) {
+      var m = errMsg(e.error);
+      if (m) { notice(m); listening = false; unlockScreen(); }
+    };
+    r.onend = function () {
+      starting = false; partial = '';
+      if (listening && document.hidden) { listening = false; unlockScreen(); notice('화면이 꺼져 듣기를 멈췄어요. 마이크를 다시 눌러 주세요.'); }
+      if (listening) setTimeout(startRec, 120);
+      paintMic();
+    };
+    rec = r;
+    try { r.start(); } catch (e) { starting = false; listening = false; unlockScreen(); notice('마이크를 시작하지 못했어요. 다시 눌러 주세요.'); paintMic(); }
+  }
+
+  micBtn.addEventListener('click', function () {
+    if (!SR) return;
+    notice('');
+    if (listening) {
+      listening = false; partial = ''; unlockScreen();
+      try { rec.abort(); } catch (e) { /* ignore */ }
+      paintMic(); return;
+    }
+    listening = true; lockScreen(); paintMic(); startRec();
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && listening) lockScreen();
+  });
+
+  if (!SR) {
+    micBtn.disabled = true;
+    statusText.textContent = '이 브라우저는 음성 인식을 지원하지 않아요';
+    notice('안드로이드의 Chrome 브라우저로 열어 주세요. 아래 입력칸은 지금도 쓸 수 있어요.');
+  }
+
+  /* ---------- save / clear ---------- */
+  saveBtn.addEventListener('click', function () {
+    if (!turns.length) { toast('저장할 통역 기록이 없어요.'); return; }
+    var data = turns.map(function (t) {
+      return '[' + fmtTime(t.t) + '] ' + t.text + '\n' + LANGS.map(function (L) { return '  ' + L.label + ': ' + (t.out[L.k] || ''); }).join('\n');
+    }).join('\n\n');
+    try {
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([data], { type: 'text/plain;charset=utf-8' }));
+      a.download = 'interpreter-log.txt';
+      document.body.appendChild(a); a.click(); a.remove();
+      toast('저장했어요');
+    } catch (e) { toast('저장하지 못했어요.'); }
+  });
+
+  var clearTimer = null;
+  clearBtn.addEventListener('click', function () {
+    if (clearBtn.getAttribute('data-armed') !== '1') {
+      clearBtn.setAttribute('data-armed', '1'); clearBtn.textContent = '정말 지울까요?';
+      clearTimer = setTimeout(function () { clearBtn.removeAttribute('data-armed'); clearBtn.textContent = '기록 지우기'; }, 3000);
+      return;
+    }
+    clearTimeout(clearTimer);
+    clearBtn.removeAttribute('data-armed'); clearBtn.textContent = '기록 지우기';
+    turns = []; cards.clear(); feed.textContent = '';
+    persist(); ensureSample();
+  });
+
+  /* ---------- boot ---------- */
+  load();
+  paintSettings();
+  turns.slice().reverse().forEach(function (t) { showCard(t, false); });
+  ensureSample();
+  paintMic();
+})();
+</script>
+</body>
+</html>
